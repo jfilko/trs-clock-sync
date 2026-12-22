@@ -17,29 +17,19 @@ $taskName = "$name-$($identity.User.Value)"
 $task = Get-ScheduledTask -TaskPath '\' -TaskName $taskName -ErrorAction SilentlyContinue
 
 function Stop-ClockSync {
+    if (!$task) { return }
     # Keep process handles so updates wait for Windows to release the binary.
     $running = Get-Process -Name $name -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -eq $exe }
-    if ($task) { Stop-ScheduledTask -InputObject $task }
-    # Also handle copies started by the previous per-user Run entry.
+    Stop-ScheduledTask -InputObject $task
     foreach ($process in $running) {
-        if (!$process.HasExited) { Stop-Process -InputObject $process -Force }
         if (!$process.WaitForExit(10000)) { throw "Timed out waiting for $name to exit." }
-    }
-}
-
-function Remove-OldStartup {
-    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-    $command = Get-ItemPropertyValue -Path $key -Name $name -ErrorAction SilentlyContinue
-    if ($command -like '*trs-clock-sync\trs-clock-sync.exe*') {
-        Remove-ItemProperty -Path $key -Name $name
     }
 }
 
 if ($Uninstall) {
     Stop-ClockSync
     if ($task) { Unregister-ScheduledTask -InputObject $task -Confirm:$false }
-    Remove-OldStartup
     foreach ($file in $exe, $cli) {
         if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
     }
@@ -82,7 +72,7 @@ try {
     $background = Join-Path $BinaryDirectory "$name.exe"
     $console = Join-Path $BinaryDirectory "$name-cli.exe"
     if (!(Test-Path -LiteralPath $background -PathType Leaf) -or !(Test-Path -LiteralPath $console -PathType Leaf)) {
-        throw "Both $name.exe and $name-cli.exe are required. For older releases, build from source and use -BinaryDirectory .\dist."
+        throw "Both $name.exe and $name-cli.exe are required."
     }
 
     $action = New-ScheduledTaskAction -Execute $exe
@@ -105,7 +95,6 @@ try {
     Copy-Item -LiteralPath $background -Destination $exe -Force
     $null = Register-ScheduledTask -TaskPath '\' -TaskName $taskName -InputObject $definition -Force
     Start-ScheduledTask -TaskPath '\' -TaskName $taskName
-    Remove-OldStartup
     Write-Host "Installed $name. Task $taskName starts now and at sign-in."
 } finally {
     [Net.ServicePointManager]::SecurityProtocol = $oldProtocol
