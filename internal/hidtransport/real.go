@@ -1,6 +1,11 @@
 package hidtransport
 
-import "github.com/bearsh/hid"
+import (
+	"os"
+	"runtime"
+
+	"github.com/bearsh/hid"
+)
 
 // Real is the Backend implementation backed by github.com/bearsh/hid.
 type Real struct{}
@@ -15,5 +20,11 @@ func (Real) Enumerate(vendorID, productID uint16) []Info {
 }
 
 func (Real) Open(info Info) (Handle, error) {
+	if runtime.GOOS == "windows" {
+		// bearsh/hid v1.6.0 prepends a zero report ID on Windows.
+		// Write directly to the enumerated collection to preserve the
+		// numbered report's existing ID and length.
+		return os.OpenFile(info.Path, os.O_WRONLY, 0)
+	}
 	return hid.DeviceInfo{Path: info.Path, VendorID: info.VendorID, ProductID: info.ProductID}.Open()
 }
