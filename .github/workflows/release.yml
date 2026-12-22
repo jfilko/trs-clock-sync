@@ -35,12 +35,12 @@ jobs:
         if: matrix.goos == 'linux'
         run: sudo apt-get update && sudo apt-get install -y pkg-config libudev-dev
       - name: Build
+        if: matrix.goos != 'windows'
         shell: bash
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
           BIN=trs-clock-sync
-          [ "${{ matrix.goos }}" = "windows" ] && BIN=trs-clock-sync.exe
           TAGS=""
           # The default libusb backend never fills in usage_page/usage on Linux
           # (bearsh/hid ships that as an opt-in "invasive" ioctl), which is what
@@ -58,7 +58,10 @@ jobs:
       - name: Archive (zip)
         if: matrix.goos == 'windows'
         shell: pwsh
-        run: Compress-Archive -Path "dist/$env:BIN" -DestinationPath "trs-clock-sync_${env:VERSION}_${{ matrix.goos }}_${{ matrix.goarch }}.zip"
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          .\build-windows.ps1 -Version $version
+          Compress-Archive -Path dist/trs-clock-sync.exe, dist/trs-clock-sync-cli.exe -DestinationPath "trs-clock-sync_${version}_windows_${{ matrix.goarch }}.zip"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release-${{ matrix.goos }}-${{ matrix.goarch }}
