@@ -15,6 +15,7 @@ again every minute for as long as it stays connected. See
 - [Installation](#installation)
   - [Linux](#linux)
   - [macOS](#macos)
+  - [Windows](#windows)
 - [Usage](#usage)
 - [Development](#development)
 - [License](#license)
@@ -138,28 +139,69 @@ See [macOS: grant Input Monitoring permission](#macos-grant-input-monitoring-per
 under Development for the permission-grant steps for a manually built
 binary.
 
+### Windows
+
+#### Quick install
+
+On Windows x64, run this in a regular 64-bit PowerShell session:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/jfilko/trs-clock-sync/main/install-windows.ps1)))
+```
+
+The [installer](install-windows.ps1) verifies the latest Windows ZIP against
+the release's SHA-256 checksums and installs both executables in
+`%LOCALAPPDATA%\trs-clock-sync`. No administrator access is required.
+A scheduled task starts the daemon in the background immediately and
+each time you sign in. Run the same command again to update.
+
+To remove the task and both executables, run:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/jfilko/trs-clock-sync/main/install-windows.ps1))) -Uninstall
+```
+
+#### Manual install
+
+To build both executables from source and install them for your account,
+run these commands from the repository root:
+
+```powershell
+.\build-windows.ps1
+.\install-windows.ps1 -BinaryDirectory .\dist
+```
+
 ## Usage
 
-If you installed via `install-linux.sh` or `install-macos.sh`, the daemon
-is already running as a background service — see the commands above, and
-stop it with:
+The installers start the daemon automatically. It checks for a connected
+dock every 5 seconds and syncs the clock as soon as it detects one, then
+once a minute while the dock stays connected.
+
+**Linux and macOS** — To stop the background daemon, run:
 
 ```sh
 systemctl --user stop trs-clock-sync                       # Linux
 launchctl bootout gui/$(id -u)/com.jfilko.trs-clock-sync    # macOS
 ```
 
-If you're running a manually-built binary directly:
+To run a manually built binary in the terminal, use `./trs-clock-sync`.
+Press `Ctrl+C` to stop it.
 
-```sh
-./trs-clock-sync
+**Windows** — The background daemon runs without a console. To see
+diagnostics, stop the scheduled task and run the CLI in PowerShell.
+Neither executable creates log files.
+
+```powershell
+$task = "trs-clock-sync-$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
+Stop-ScheduledTask -TaskName $task
+& "$env:LOCALAPPDATA\trs-clock-sync\trs-clock-sync-cli.exe"
 ```
 
-It's a long-running daemon, not a one-shot command: it checks for a
-connected dock every 5 seconds and, while one is connected, pushes the
-current local time to it once immediately and then every minute thereafter.
-Logs go to stdout. Stop it with `Ctrl+C`; there's no separate flag or config
-to set.
+Press `Ctrl+C` to exit the CLI, then restart the task in the same session:
+
+```powershell
+Start-ScheduledTask -TaskName $task
+```
 
 ## Development
 

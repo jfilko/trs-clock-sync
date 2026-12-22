@@ -26,6 +26,38 @@ jobs:
       - run: go build ./...
       - run: go vet ./...
       - run: go test -race ./...
+      - name: Test Windows builds and scheduled task
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          .\build-windows.ps1
+          function Assert-Subsystem($file, $expected) {
+            $bytes = [IO.File]::ReadAllBytes($file)
+            $pe = [BitConverter]::ToInt32($bytes, 60)
+            if ([BitConverter]::ToUInt16($bytes, $pe + 92) -ne $expected) {
+              throw "Unexpected Windows subsystem for $file"
+            }
+          }
+          $dir = Join-Path $env:LOCALAPPDATA 'trs-clock-sync'
+          $taskName = "trs-clock-sync-$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
+          try {
+            foreach ($pass in 1..2) {
+              .\install-windows.ps1 -BinaryDirectory .\dist
+              Assert-Subsystem "$dir\trs-clock-sync.exe" 2
+              Assert-Subsystem "$dir\trs-clock-sync-cli.exe" 3
+              $task = Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
+              if ($task.Actions.Execute -ne "$dir\trs-clock-sync.exe" -or
+                  $task.Principal.RunLevel -ne 'Limited' -or
+                  $task.Principal.LogonType -ne 'Interactive' -or
+                  $task.Settings.ExecutionTimeLimit -ne 'PT0S' -or
+                  $task.Settings.RestartCount -ne 3) {
+                throw "Unexpected task configuration on pass $pass"
+              }
+            }
+          } finally {
+            .\install-windows.ps1 -Uninstall
+          }
+          if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) { throw 'Task still registered' }
 
   lint:
     runs-on: ubuntu-latest
