@@ -174,17 +174,43 @@ sudo apt-get install pkg-config libudev-dev
 sudo dnf install -y pkgconf-pkg-config systemd-devel
 ```
 
+The pre-push hook requires [golangci-lint v2](https://golangci-lint.run/docs/welcome/install/local/).
+
+**Linux** — Install the binary in Go's bin directory. Add the `export` line
+to your shell profile if that directory isn't already on your `PATH`.
+
+```sh
+curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b "$(go env GOPATH)/bin" v2.16.0
+export PATH="$(go env GOPATH)/bin:$PATH"
+```
+
+**macOS** — Install with Homebrew.
+
+```sh
+brew install golangci-lint
+```
+
+**Windows** — Install with WinGet and restart your terminal to pick up the updated `PATH`.
+
+```powershell
+winget install --id GolangCI.golangci-lint --exact --scope user
+```
+
+The pre-commit hook also requires [ShellCheck](https://www.shellcheck.net/) when you stage `.sh` files.
+
+Run the Go checks from the repository root.
+
 ```sh
 go build ./...
 go vet ./...
 go test ./...
-golangci-lint run
+golangci-lint run ./...
 ```
 
 This repo uses [lefthook](https://github.com/evilmartians/lefthook) for local git hooks that mirror CI checks. One-time setup:
 
 ```sh
-go install github.com/evilmartians/lefthook@latest
+go install github.com/evilmartians/lefthook/v2@latest
 lefthook install
 ```
 
